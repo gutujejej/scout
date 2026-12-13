@@ -1,0 +1,80 @@
+:root {
+  --paper: #eef1f4;
+  --ink: #0f1a2b;
+  --muted: #5a6677;
+  --link: #1b3fa0;
+  --marker: #d8f24a;
+  --line: #cfd6df;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Schibsted Grotesk", system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+.app { max-width: 720px; margin: 0 auto; padding: 24px 20px 64px; }
+.app:not(.has-results) { padding-top: 22vh; }
+
+.brand {
+  margin: 0 0 18px;
+  font-size: clamp(44px, 9vw, 72px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+.has-results .brand { font-size: 28px; margin-bottom: 12px; }
+
+.searchbar { display: flex; gap: 8px; }
+.searchbar input {
+  flex: 1;
+  min-width: 0;
+  padding: 14px 16px;
+  font: inherit;
+  font-size: 18px;
+  color: var(--ink);
+  background: #fff;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+}
+button {
+  font: inherit;
+  font-weight: 700;
+  padding: 0 20px;
+  color: var(--ink);
+  background: var(--marker);
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  cursor: pointer;
+}
+button:disabled { opacity: 0.5; cursor: default; }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+
+.stats { margin: 14px 0 0; color: var(--muted); }
+
+.notice { margin: 28px 0; color: var(--muted); }
+.notice.error { color: #a1260f; }
+
+.results { list-style: none; margin: 28px 0 0; padding: 0; }
+.results li { padding: 16px 0; border-top: 1px solid var(--line); }
+.domain { display: block; font-size: 13px; color: var(--muted); }
+.results a {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--link);
+  text-decoration: none;
+  letter-spacing: -0.01em;
+}
+.results a:hover { text-decoration: underline; }
+.snippet { margin: 4px 0 0; max-width: 62ch; }
+mark { background: var(--marker); color: inherit; padding: 0 2px; border-radius: 2px; }
+
+.pager { display: flex; align-items: center; gap: 16px; margin-top: 24px; }
+.pager button { padding: 8px 16px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  button { transition: transform 0.08s; }
+  button:active:not(:disabled) { transform: translateY(1px); }
+}
