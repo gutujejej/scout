@@ -1,11 +1,14 @@
 """Scout - our own search engine API.
+   POST /ask           ask a question, streamed answer + sources
    POST /admin/crawl   start crawling from a URL   (needs x-admin-key)
    GET  /admin/jobs/id check crawl progress        (needs x-admin-key)
    GET  /search?q=...  search the index
    GET  /stats         how many pages are indexed
 """
 import asyncio
+import json
 import os
+import re
 import secrets
 import uuid
 from contextlib import asynccontextmanager
@@ -14,8 +17,10 @@ from pathlib import Path
 import asyncpg
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from answer import build_answer
 from crawler import run_job
 from security import is_safe_url
 
@@ -78,6 +83,43 @@ async def search(q: str, page: int = 1):
         limit 10 offset $2
         """, q, (page - 1) * 10)
     return {"results": [dict(r) for r in rows], "page": page}
+
+
+def sse(event: str, data) -> str:
+    return f"event: {event}\ndata: {json.dumps(data)}\n\n"
+
+
+class AskRequest(BaseModel):
+    question: str = Field(..., min_length=1, max_length=500)
+
+
+@app.post("/ask")
+async def ask(req: AskRequest):
+    question = req.question.strip()
+    # Natural questions have many words; AND-ing them all finds nothing.
+    # Join with OR and let the ranking sort it out.
+    words = [w for w in re.findall(r"\w+", question)[:12] if w.lower() != "or"]
+    rows = []
+    if words:
+        rows = await app.state.db.fetch(
+            """
+            select url, domain, title, left(content, 40000) as content
+            from pages, websearch_to_tsquery('english', $1) query
+            where tsv @@ query
+            order by ts_rank_cd(tsv, query) desc
+            limit 5
+            """, " or ".join(words))
+    text, sources = build_answer(question, [dict(r) for r in rows])
+
+    async def stream():
+        yield sse("sources", sources)
+        for i in range(0, len(text), 6):
+            yield sse("token", text[i:i + 6])
+            await asyncio.sleep(0.01)
+        yield sse("done", {})
+
+    return StreamingResponse(stream(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 class CrawlRequest(BaseModel):
