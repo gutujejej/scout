@@ -3,15 +3,16 @@
 ```
 scout/
 ├── backend/            -> deploy on Railway
-│   ├── main.py         API: /search, /stats, /admin/crawl, /admin/jobs/{id}
+│   ├── main.py         API: /ask (streaming), /search, /stats, /admin/crawl, /admin/jobs/{id}
 │   ├── crawler.py      downloads pages, extracts text, follows links
+│   ├── answer.py       picks the best passages and cites sources (swap point for a real model)
 │   ├── security.py     blocks private/internal URLs (SSRF protection)
 │   ├── schema.sql      table + inverted index (runs automatically)
 │   ├── requirements.txt
 │   ├── Procfile        start command for Railway
 │   └── .env.example
 └── frontend/           -> deploy on Vercel
-    ├── src/App.tsx, Snippet.tsx, api.ts, styles.css, main.tsx
+    ├── src/App.tsx (Ask/Search tabs), Chat.tsx, SearchView.tsx, Markdown.tsx, api.ts, styles.css
     ├── index.html, package.json, vite.config.ts, tsconfig.json
     └── .env.example
 ```
@@ -65,6 +66,12 @@ npm run dev
 - Private/internal addresses are blocked, including on redirects.
 - robots.txt is respected, with a delay between requests.
 - Result snippets are rendered as text, never as raw HTML.
+
+## The Ask page (AI-style chat)
+- Streams the answer as it is produced, with numbered citations and source cards.
+- Chat history is saved in the browser (localStorage), with New chat, delete, copy, and Stop.
+- Today the answer is **extractive**: it quotes the best passages from indexed pages.
+  `backend/answer.py` is the single place to plug in a real language model later.
 
 ## Roadmap (what we build next, and why)
 1. Replace `ts_rank_cd` with our own BM25 ranking (we learn the math).
