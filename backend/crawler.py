@@ -55,6 +55,12 @@ def parse(html: str, base_url: str):
 
     title = soup.title.string.strip() if soup.title and soup.title.string else base_url
 
+    # Wikipedia-style boilerplate: reference lists, citation marks, edit links, menus.
+    for el in soup.select(".reflist, .references, .mw-references-wrap, .navbox, "
+                          ".reference, .mw-editsection, .hatnote, .sidebar, .noprint, "
+                          "#toc, .toc, .metadata, .ambox"):
+        el.decompose()
+
     # Remove everything that is not the page's real content.
     for tag in soup(["script", "style", "noscript", "svg", "nav", "footer",
                      "header", "aside", "form"]):
