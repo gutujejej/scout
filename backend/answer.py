@@ -34,13 +34,19 @@ def clean(text: str) -> str:
     return re.sub(r"\s+([.,;:])", r"\1", text).strip()
 
 
+# Bibliography lines are not answers. Skip any passage that looks like one.
+REFERENCE = re.compile(
+    r"Retrieved|Archived from|ISSN|ISBN|doi:|Bibcode|S2CID|PMID|arXiv|"
+    r"\u2191|\bpp?\.\s*\d|\bet al\b|\(\w+ \d{1,2}, \d{4}\)")
+
+
 def passages(text: str, size: int = 3):
-    """Cut text into windows of `size` sentences."""
+    """Cut text into windows of `size` sentences. Yields (position, passage)."""
     sentences = re.split(r"(?<=[.!?])\s+", clean(text))
-    for i in range(0, len(sentences), size):
+    for n, i in enumerate(range(0, len(sentences), size)):
         p = " ".join(sentences[i:i + size]).strip()
-        if 80 <= len(p) <= 700:
-            yield p
+        if 80 <= len(p) <= 700 and not REFERENCE.search(p):
+            yield n, p
 
 
 def score(passage: str, terms: set[str]) -> float:
@@ -64,10 +70,12 @@ def build_answer(question: str, pages: list[dict]):
 
     candidates = []
     for i, page in enumerate(pages):
-        for p in passages(page["content"]):
+        for pos, p in passages(page["content"]):
             s = score(p, terms)
             if s > 0:
-                candidates.append((s + (len(pages) - i) * 0.2, i, p))
+                # Intros define things, so earlier passages get a bonus.
+                early = 3.0 / (1 + pos / 3)
+                candidates.append((s + early + (len(pages) - i) * 0.2, i, p))
     candidates.sort(reverse=True)
 
     chosen, per_page, seen = [], Counter(), set()
