@@ -7,6 +7,7 @@
 """
 import asyncio
 import json
+import logging
 import os
 import re
 import secrets
@@ -31,13 +32,31 @@ jobs: dict[str, dict] = {}
 background: set[asyncio.Task] = set()   # keep references so tasks are not garbage-collected
 
 
+async def run_bot():
+    """Runs the trading bot beside the API. A bot failure never stops Scout."""
+    while True:
+        try:
+            import trading_bot   # imported here so missing settings cannot break Scout
+            await trading_bot.main()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logging.getLogger("bot").exception("Bot stopped, retrying in 60s")
+            await asyncio.sleep(60)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # statement_cache_size=0 is required for Supabase's transaction pooler.
     app.state.db = await asyncpg.create_pool(
         os.environ["DATABASE_URL"], min_size=1, max_size=5, statement_cache_size=0)
     await app.state.db.execute(Path(__file__).with_name("schema.sql").read_text())
+    bot = None
+    if os.getenv("BOT_ENABLED", "false").lower() == "true":
+        bot = asyncio.create_task(run_bot())
     yield
+    if bot:
+        bot.cancel()
     await app.state.db.close()
 
 
